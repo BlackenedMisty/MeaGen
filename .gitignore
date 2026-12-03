@@ -1,0 +1,4 @@
+# Generated job artifacts (keep on disk, don't commit)
+.ai/
+__pycache__/
+*.pyc
