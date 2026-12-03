@@ -1,0 +1,35 @@
+{
+  "id": "comfyui-nas",
+  "type": "image",
+  "label": "ComfyUI Image Generator (NAS, CPU)",
+  "host": "nas",
+  "endpoint": "nas-comfyui",
+  "model": "nas-comfyui",
+  "run_settings": {
+    "num_ctx": 0,
+    "concurrency": 1,
+    "timeout_seconds": 3600,
+    "stream": false,
+    "tool_mode": "native_adapter"
+  },
+  "resources": {
+    "device": "cpu",
+    "memory_mb": 24000,
+    "fallback_timeout_seconds": 1800,
+    "co_reside": false
+  },
+  "context_contract": {
+    "system_brief": "Generate images from a ComfyUI workflow template. No text generation.",
+    "default_skills": [],
+    "allowed_tools": ["image.generate", "image.status", "image.list_models", "file.read"]
+  },
+  "security": "default",
+  "comfyui": {
+    "base_url": "http://10.0.0.10:17864",
+    "workflow_dir": "workflows/",
+    "default_workflow": "txt2img-base.json",
+    "output_dir": "WORK_DIR/.ai/images",
+    "no_auth": true,
+    "notes": "Reached only through the backend native adapter; never expose port 17864 on the LAN."
+  }
+}

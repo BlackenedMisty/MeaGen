@@ -1,0 +1,227 @@
+{
+  "note": "Three selectable generators: sd, z-image, sdxl-nsfw. Preflight reports missing weights or stopped services per generator.",
+  "backend": {
+    "endpoint": "nas-comfyui",
+    "base_url": "http://10.0.0.10:17864",
+    "no_auth": true,
+    "cpu_only": true,
+    "start_script": "~/remote_zimage.sh start",
+    "output_dir": "WORK_DIR/.ai/images",
+    "shared_evictor": true,
+    "resolutions": {
+      "default": [
+        768,
+        432
+      ],
+      "720p": [
+        1216,
+        704
+      ],
+      "square": [
+        1024,
+        1024
+      ]
+    }
+  },
+  "settings_schema": [
+    {
+      "key": "image.enabled",
+      "label": "Image generation enabled",
+      "group": "General",
+      "kind": "bool",
+      "default": true,
+      "help": "Allow resident image jobs."
+    },
+    {
+      "key": "image.preflight.enabled",
+      "label": "RAM preflight",
+      "group": "Safety",
+      "kind": "bool",
+      "default": true,
+      "help": "Check free RAM before each job; block rather than OOM."
+    },
+    {
+      "key": "image.preflight.headroom_mb",
+      "label": "Minimum headroom (MB)",
+      "group": "Safety",
+      "kind": "number",
+      "default": 3000,
+      "help": "Free RAM required above the model footprint."
+    },
+    {
+      "key": "image.queue.max_jobs",
+      "label": "Max queued jobs",
+      "group": "Safety",
+      "kind": "number",
+      "default": 50,
+      "help": "Refuse batches larger than this."
+    },
+    {
+      "key": "image.queue.round_robin",
+      "label": "Cycle models",
+      "group": "Batch",
+      "kind": "bool",
+      "default": true,
+      "help": "Round-robin the selected models across jobs."
+    },
+    {
+      "key": "image.eviction.idle_seconds",
+      "label": "Evict idle cache after (s)",
+      "group": "Safety",
+      "kind": "number",
+      "default": 300,
+      "help": "Free the shared ComfyUI cache when idle past this threshold."
+    },
+    {
+      "key": "image.queue.model_order",
+      "label": "Model run order",
+      "type": "array",
+      "help": "Queued jobs run grouped in this model order so ComfyUI loads each checkpoint once."
+    }
+  ],
+  "settings": {
+    "image.queue.max_jobs": 5,
+    "image.queue.model_order": [
+      "z-image",
+      "sdxl-nsfw",
+      "sd"
+    ],
+    "image.queue.group_by_model": true
+  },
+  "generators": [
+    {
+      "id": "z-image",
+      "label": "Z-Image Turbo (GGUF)",
+      "runnable": true,
+      "files": {
+        "model": "z_image_nsfw_v2-Q8_0.gguf",
+        "clip": "qwen_3_4b.safetensors",
+        "vae": "ae.safetensors"
+      },
+      "nodes": {
+        "model": "UnetLoaderGGUF",
+        "clip": "CLIPLoader",
+        "vae": "VAELoader"
+      },
+      "on_disk": {
+        "root": "/mnt/data1/z_image",
+        "note": "symlinked into ~/ComfyUI/models"
+      },
+      "sampler": {
+        "steps": 9,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "aura_shift": 3.0
+      },
+      "negative_prompt": "blurry ugly bad",
+      "timeout_seconds": 3600,
+      "memory_mb": 17000,
+      "cold_start": "loads ~16-17 GB",
+      "enabled": true,
+      "provenance": "core/image.py + official turbo template",
+      "checkpoint": "unfiltredai.safetensors"
+    },
+    {
+      "id": "z-image-nsfw-turbo",
+      "label": "Z-Image NSFW Turbo (FanzCEO)",
+      "runnable": false,
+      "files": {
+        "model": "z_image_turbo_bf16.safetensors",
+        "lora": "NSFW_master_ZIT_000008766.safetensors"
+      },
+      "nodes": {
+        "model": "UNETLoader",
+        "lora": "LoraLoader"
+      },
+      "on_disk": {
+        "root": "/mnt/data1/z_image",
+        "note": "weights not verified on NAS"
+      },
+      "sampler": {
+        "steps": 9,
+        "cfg": 1.0,
+        "sampler": "euler",
+        "scheduler": "simple",
+        "aura_shift": 3.0
+      },
+      "negative_prompt": "blurry ugly bad",
+      "timeout_seconds": 3600,
+      "memory_mb": 17000,
+      "cold_start": "~14-17 GB",
+      "enabled": false,
+      "provenance": "FanzCEO fine-tune; loader unverified"
+    },
+    {
+      "id": "sdxl-nsfw",
+      "label": "NSFW-gen-v2.1 (SDXL)",
+      "runnable": true,
+      "files": {
+        "checkpoint": "unfiltredai.safetensors"
+      },
+      "nodes": {
+        "checkpoint": "CheckpointLoaderSimple"
+      },
+      "loras": [
+        {
+          "file": "3d_render.safetensors",
+          "strength": 0.7,
+          "why": "style"
+        },
+        {
+          "file": "Fixhands-unfilteredai.safetensors",
+          "strength": 1.0,
+          "why": "hand fixes"
+        }
+      ],
+      "sampler": {
+        "steps": 24,
+        "cfg": 6.0,
+        "sampler": "euler",
+        "scheduler": "normal"
+      },
+      "negative_prompt": "lowres, bad anatomy, bad hands, extra fingers, missing fingers, deformed, blurry, jpeg artifacts, watermark, signature, (worst quality, low quality:1.2), censored, mosaic",
+      "timeout_seconds": 2400,
+      "memory_mb": 18500,
+      "cold_start": "~18.5 GB",
+      "enabled": true,
+      "provenance": "UnfilteredAI NSFW-gen-v2.1; opt-in in old app",
+      "checkpoint": "unfiltredai.safetensors"
+    },
+    {
+      "id": "hunyuan3d",
+      "label": "Hunyuan3D",
+      "runnable": false,
+      "files": {},
+      "nodes": {},
+      "on_disk": {
+        "note": "no weights on NAS"
+      },
+      "sampler": {},
+      "negative_prompt": "",
+      "timeout_seconds": 3600,
+      "memory_mb": 20000,
+      "enabled": false,
+      "provenance": "legacy entry; weights absent"
+    },
+    {
+      "id": "sd",
+      "label": "stable-diffusion.cpp (sd-server)",
+      "runnable": false,
+      "endpoint": "nas-sd-server",
+      "base_url": "http://10.0.0.10:17862",
+      "files": {},
+      "sampler": {
+        "steps": 20,
+        "cfg": 7.0
+      },
+      "negative_prompt": "",
+      "timeout_seconds": 1800,
+      "memory_mb": 8000,
+      "enabled": true,
+      "provenance": "weights directory gone (/mnt/storage/.../sdcpp)",
+      "note": "Selectable; needs the NAS sd-server on :17862 (currently stopped). Preflight reports the reason.",
+      "checkpoint": "unfiltredai.safetensors"
+    }
+  ]
+}
